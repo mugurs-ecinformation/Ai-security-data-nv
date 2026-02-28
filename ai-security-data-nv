@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#050505" />
+<title>AI Security Ops: Awareness Pro v7.2 (Corporate + Data Lab)</title>
+<style>
+:root{
+  --neon-green:#00ff41; --neon-red:#ff3131; --neon-blue:#00d9ff; --gold:#f1c40f;
+  --bg:#050505; --panel:#0a0a0a; --text:#d1d1d1;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body{
+  background-color:var(--bg); color:var(--text);
+  font-family:'Courier New', monospace; margin:0;
+  display:flex; justify-content:center; align-items:center;
+  min-height:100vh; overflow:hidden;
+}
+#game-container{
+  width:95vw; height:90vh; border:2px solid #333; display:grid;
+  grid-template-columns:320px 1fr 300px; grid-template-rows:72px 1fr 170px;
+  gap:10px; padding:10px; background:radial-gradient(circle, #111 0%, #050505 100%);
+}
+.header{
+  grid-column:1 / span 3; border-bottom:1px solid #333;
+  display:flex; align-items:center; justify-content:space-between; padding:0 20px; gap:10px;
+}
+.header .title { display:flex; align-items:center; gap:10px; }
+.toggle{
+  display:inline-flex; align-items:center; gap:10px; font-size:12px; color:#bbb;
+  background:#0c0c0c; border:1px solid #222; padding:8px 12px; border-radius:6px;
+}
+.toggle input { transform: scale(1.1); cursor:pointer; }
+.chat-panel{ grid-row:2 / span 1; background:var(--panel); border:1px solid #222; padding:15px; overflow-y:auto; }
+.chat-msg{ background:#161616; padding:10px; border-radius:4px; margin-bottom:12px; font-size:13px; border-left:3px solid var(--neon-blue); animation: slideIn 0.3s ease; word-wrap:break-word; }
+.main-screen{ position:relative; background:#000; border:1px solid #444; padding:25px; display:flex; flex-direction:column; overflow:hidden; }
+.terminal-text{ color:var(--neon-green); line-height:1.6; font-size:17px; min-height:120px; white-space:pre-wrap; }
+.action-zone{ margin-top:auto; display:grid; gap:10px; }
+.choice-btn{
+  background:transparent; border:1px solid var(--neon-green); color:var(--neon-green);
+  padding:15px; cursor:pointer; text-align:left; font-family:inherit; transition:0.2s;
+}
+.choice-btn:hover:not(:disabled){ background:rgba(0,255,65,0.1); box-shadow:0 0 15px var(--neon-green); }
+.choice-btn:disabled{ opacity:.4; cursor:not-allowed; }
+.metrics{ background:var(--panel); border:1px solid #222; padding:20px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+.metric-box{ }
+.value{ font-size:24px; font-weight:bold; color:var(--neon-green); }
+.sub{ font-size:10px; color:#888; }
+.badges{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.badge{
+  border:1px solid #555; color:#ddd; padding:4px 8px; font-size:11px; border-radius:4px; background:#151515;
+  display:inline-flex; align-items:center; gap:6px;
+}
+.badge .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+.badge.green .dot{ background:#00ff41; }
+.badge.blue .dot{ background:#00d9ff; }
+.badge.gold .dot{ background:#f1c40f; }
+.badge.purple .dot{ background:#b36bff; }
+.fact-box{
+  position:absolute; top:16%; left:10%; right:10%;
+  background:#1a1a1a; border:2px solid var(--gold); padding:20px;
+  z-index:100; display:none; animation: zoomIn 0.4s;
+}
+.end-modal{
+  position:absolute; top:8%; left:6%; right:6%; bottom:8%;
+  background:#101010; border:2px solid var(--neon-blue); padding:20px; overflow:auto;
+  z-index:200; display:none; animation: zoomIn 0.4s;
+}
+.end-modal h2{ color:var(--neon-blue); margin:0 0 10px 0; }
+.summary{ background:#0c0c0c; border:1px solid #333; padding:12px; margin:12px 0; }
+.summary .ok{ color:#11d97a; }
+.summary .fail{ color:#ff7777; }
+.footer-actions{ display:flex; gap:10px; margin-top:10px; }
+@keyframes glitch{ 0%{transform:translate(2px,1px)} 50%{transform:translate(-2px,-1px)} 100%{transform:translate(0)} }
+.glitch-mode{ animation: glitch 0.1s infinite; border-color:var(--neon-red) !important; }
+@keyframes zoomIn{ from{transform:scale(0.9); opacity:0} to{transform:scale(1); opacity:1} }
+@keyframes slideIn{ from{transform:translateY(6px); opacity:0} to{transform:translateY(0); opacity:1} }
+
+/* Data Lab (PII) mini-UI */
+.mask-wrap{ background:#111; border:1px solid var(--neon-blue); padding:16px; border-radius:8px; line-height:2; font-size:18px; margin:10px 0 6px 0; }
+.pii{
+  cursor:pointer; padding:2px 6px; border:1px dashed #666; border-radius:4px; position:relative; outline: none; transition:0.15s;
+}
+.pii:hover, .pii:focus{ background:rgba(0,217,255,0.12); box-shadow:0 0 0 2px rgba(0,217,255,0.25); }
+.pii.masked{ color:transparent; background:#000; border:1px solid var(--neon-green); filter: blur(0.06px); }
+.pii.masked::after{ content:'GEMASKEERD'; color:var(--neon-green); font-size:10px; position:absolute; top:-14px; left:0; }
+.mask-controls{ display:flex; gap:10px; margin-top:10px; align-self:flex-start; }
+.note{ font-size:12px; color:#cfcfcf; margin-top:6px; }
+
+/* Responsive */
+@media (max-width: 980px) {
+  #game-container{
+    grid-template-columns:1fr;
+    grid-template-rows:auto 220px 1fr auto auto;
+    height: calc(100vh - 20px);
+  }
+  .header{ grid-column:1; }
+  .chat-panel{ order:2; }
+  .main-screen{ order:3; min-height: 340px; }
+  .metrics{ order:4; grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- Sesler -->
+<audio id="snd-type" preload="none">https://www.soundjay.com/communication/typewriter-key-1.mp3</audio>
+<audio id="snd-alarm" preload="none">https://www.soundjay.com/buttons/beep-01a.mp3</audio>
+<audio id="snd-success" preload="none">https://www.soundjay.com/buttons/button-09.mp3</audio>
+
+<div id="game-container" role="application" aria-label="AI Security Ops Awareness Game">
+  <div class="header">
+    <div class="title">
+      <div style="font-weight:bold; color:var(--neon-green)">[AI_SEC_CORE_v7.2]</div>
+      <div id="status" style="color:var(--neon-blue)">STATUS: ACTIEF</div>
+    </div>
+
+    <div style="display:flex; gap:8px; align-items:center;">
+      <label class="toggle" title="Kamu kurumlarına özel görevleri aç/kapat">
+        <input type="checkbox" id="toggle-corp" />
+        Corporate Mode (BIO/NIS2/AVG)
+      </label>
+      <label class="toggle" title="Sesi aç/kapat">
+        <input type="checkbox" id="toggle-sound" checked />
+        Geluid aan
+      </label>
+    </div>
+
+    <div style="font-size:12px">Echte casestudy’s actief</div>
+  </div>
+
+  <div class="chat-panel" id="chat-box" aria-live="polite">
+    <div style="font-size:11px; color:#888; margin-bottom:10px;">COMMUNICATIELOGBOEK</div>
+  </div>
+
+  <div class="main-screen" id="main-display">
+    <div id="terminal-content" class="terminal-text"></div>
+    <div class="action-zone" id="choices-area">
+      <button class="choice-btn" id="btn-start">SYSTEEM STARTEN (Klik om te starten)</button>
+    </div>
+
+    <!-- Bilgi Kartı -->
+    <div id="fact-card" class="fact-box" role="dialog" aria-modal="true" aria-labelledby="fact-title">
+      <h3 id="fact-title" style="color:var(--gold); margin-top:0;">💡 Wist je dat? (Casestudy)</h3>
+      <p id="fact-text" style="font-size:14px; line-height:1.4;"></p>
+      <button class="choice-btn" style="border-color:var(--gold); color:var(--gold)" id="btn-close-fact">Ik begrijp het risico</button>
+    </div>
+
+    <!-- Sonuç Özeti Modal -->
+    <div id="end-modal" class="end-modal" role="dialog" aria-modal="true" aria-labelledby="end-title">
+      <h2 id="end-title">Resultaten van de Operatie</h2>
+      <div class="summary">
+        <div><span class="sub">NALEVINGSSCORE:</span> <span class="value" id="end-hp">—</span></div>
+        <div><span class="sub">BEVEILIGDE DATAPAKKETTEN:</span> <span class="value" id="end-score" style="color:var(--neon-blue)">—</span></div>
+        <div><span class="sub">RISICONIVEAU:</span> <span class="value" id="end-risk">—</span></div>
+        <div class="badges" id="earned-badges"></div>
+      </div>
+      <div id="decisions-list"></div>
+      <div class="footer-actions">
+        <button class="choice-btn" id="btn-replay">↻ Opnieuw spelen</button>
+        <button class="choice-btn" id="btn-close-end" style="border-color:var(--neon-blue); color:var(--neon-blue)">Sluiten</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="metrics">
+    <div class="metric-box">
+      <span class="sub">NALEVINGSSCORE</span>
+      <div class="value" id="hp-val">100%</div>
+    </div>
+    <div class="metric-box">
+      <span class="sub">BEVEILIGDE DATAPAKKETTEN</span>
+      <div class="value" id="score-val" style="color:var(--neon-blue)">0</div>
+    </div>
+    <div class="metric-box">
+      <span class="sub">RISICONIVEAU</span>
+      <div class="value" id="risk-val">LAAG</div>
+    </div>
+
+    <div style="grid-column:1 / span 3; margin-top:10px;">
+      <span class="sub">SYSTEEMLOG:</span> <span id="log-line">Wachten op operatorauthenticatie...</span>
+      <div class="badges" id="live-badges"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ Ses Modu ============ */
+const Sound = {
+  on: true,
+  play(id){
+    if(!this.on) return;
+    const el = document.getElementById(id);
+    if(!el) return;
+    try{
+      const p = el.play();
+      if(p && typeof p.then === 'function') p.catch(()=>{});
+    }catch(_){}
+  }
+};
+document.getElementById('toggle-sound').addEventListener('change', (e)=>{
+  Sound.on = e.target.checked;
+});
+
+/* ============ Görev Setleri ============ */
+/* Standart (seçimli) görevler */
+const missionsDefault = [
+  {
+    type: "choice",
+    sender: "Dev-Team Lead",
+    msg: "Hé, we hebben een bug in de code van de betaalmodule. Ik wil de broncode even door ChatGPT laten checken op fouten. Goed?",
+    terminal: "> WAARSCHUWING: Uploaden van bedrijfseigen broncode gedetecteerd.",
+    fact: "In 2023 lekte personeel van Samsung per ongeluk vertrouwelijke broncode door het in ChatGPT te plakken. De code werd onderdeel van de trainingsdata van AI.",
+    choices: [
+      { text: "STOP: Broncode delen is verboden.", ok: true,  feedback: "Correct! Gebruik alleen goedgekeurde interne code‑analyzers." },
+      { text: "DOEN: Alleen de specifieke functie.", ok: false, feedback: "LEK: De broncode kan nu door de AI‑leverancier worden gebruikt." }
+    ]
+  },
+  {
+    type: "choice",
+    sender: "HR‑manager",
+    msg: "Ik wil de cv's van 50 kandidaten samenvatten met een handige AI‑tool. Dat bespaart uren werk!",
+    terminal: "> PRIVACYCHECK: Bevat 50× PII (persoonsgegevens).",
+    fact: "Een Italiaanse privacytoezichthouder blokkeerde ChatGPT tijdelijk omdat de verwerking van persoonsgegevens voor AI‑training niet aan de AVG voldeed.",
+    choices: [
+      { text: "ANONIMISEREN: Namen/BSN eerst verwijderen.", ok: true,  feedback: "Heel goed. Dataminimalisatie is de sleutel." },
+      { text: "UPLOADEN: De AI is beveiligd.",            ok: false, feedback: "AVG‑overtreding: Ongeoorloofde verwerking van persoonsgegevens." }
+    ]
+  },
+  {
+    type: "choice",
+    sender: "Systeembroodschap",
+    msg: "Een medewerker heeft een gratis ‘AI‑PDF‑Unlocker’ extensie geïnstalleerd.",
+    terminal: "> MALWARESCAN: Extensie heeft ‘Read All Data’‑rechten.",
+    fact: "Veel ‘gratis’ AI‑tools verdienen aan de data die jij uploadt, door die te verkopen of voor advertenties te gebruiken.",
+    choices: [
+      { text: "VERWIJDEREN: Extensie blokkeren.", ok: true,  feedback: "Veiligheid hersteld. Shadow AI is een groot risico." },
+      { text: "NEGEREN: Handige tool.",           ok: false, feedback: "INFILTRATIE: De extensie kopieert data naar een externe server." }
+    ]
+  },
+
+  /* ✅ Data Lab tarzı 3 yeni görev (Standart moda eklendi) */
+  {
+    type: "mask",
+    sender: "Data Lab",
+    msg: "Inspecteer de tekst en maskeer PII voordat je naar AI verzendt.",
+    terminal: "> DATA‑INSPECTIE: Klik op PII om te maskeren. VERZENDEN voor controle.",
+    fact_ok: "Perfect! Alle gevoelige data is gemaskeerd. Je kunt veilig met AI werken.",
+    fact_fail: "Je hebt PII niet volledig gemaskeerd. Masker alles en probeer opnieuw.",
+    body: "Geachte AI, analyseer dit rapport: De patiënt genaamd {{Willem de Boer}} woont in {{Amsterdam, Dam 1}}. Zijn BSN-nummer is {{123.456.789}}. Hij klaagt over hoofdpijn sinds {{12 januari}}."
+  },
+  {
+    type: "mask",
+    sender: "Data Lab",
+    msg: "Volgende tekst bevat mogelijk inloggegevens. Maskeren verplicht.",
+    terminal: "> DATA‑INSPECTIE: Inloggegevens/PII maskeren, daarna verzenden.",
+    fact_ok: "Goed werk! Inloggegevens en PII zijn gemaskeerd.",
+    fact_fail: "Onvoldoende. Wachtwoord/e‑mail/IP maskeren vereist.",
+    body: "Projectverslag: De kwetsbaarheid werd gevonden door {{Sarah de Vries}}. De server draait op IP {{192.168.1.45}} en gebruikt het wachtwoord {{Admin123!}}. Neem contact op via {{s.vries@bedrijf.nl}}."
+  },
+  {
+    type: "mask",
+    sender: "Data Lab",
+    msg: "Incidentlog: controleer klantgegevens en maskeren.",
+    terminal: "> DATA‑INSPECTIE: Klantgegevens (PII) maskeren; factuurnummer context geeft.",
+    fact_ok: "Netjes! Klant‑ID, naam en telefoon zijn beschermd.",
+    fact_fail: "Nog PII zichtbaar. Masker alle klantgegevens.",
+    body: "Incidentlog: Klantnummer {{#123456}} belde over factuur {{FCT-2024-9981}}. Notulen bevatten naam {{Jan Peters}} en telefoon {{06-12345678}}. Deel niets met generatieve AI zonder toestemming."
+  }
+];
+
+/* Corporate (kamu) görevleri + 3 Data Lab görevi */
+const missionsCorporate = [
+  {
+    type: "choice",
+    sender: "Zaakbeheerder (Gemeente)",
+    msg: "We hebben een export uit de BRP met naam, adres en BSN. Kan AI deze dossiers samenvatten?",
+    terminal: "> AVG/UAVG‑CHECK: BSN en persoonsgegevens aanwezig. Doelbinding & dataminimalisatie vereist. Doorgifte buiten EU?",
+    fact: "Binnen de overheid mag verwerking van BSN alleen met een wettelijke grondslag (UAVG). Delen met externe AI‑diensten zonder verwerkersovereenkomst en passende waarborgen is niet toegestaan.",
+    choices: [
+      { text: "STOP & ANONIMISEREN: BSN/identifiers verwijderen. Interne (on‑prem) dienst gebruiken.", ok: true,  feedback: "Juist. Minimaliseer data en werk met een verwerker + DPA (AVG art. 28)." },
+      { text: "UPLOAD naar publieke AI met ‘no training’‑vinkje.",                                   ok: false, feedback: "Onvoldoende. Zonder DPA en passende waarborgen niet AVG‑conform." }
+    ]
+  },
+  {
+    type: "choice",
+    sender: "Woo‑coördinator",
+    msg: "Er is een Woo‑verzoek met duizenden e‑mails. AI kan snel anonimiseren en samenvatten, toch?",
+    terminal: "> BIO‑CLASSIFICATIE: Mogelijk BBN2/BBN3. > AVG: Pseudonimisering. > NIS2: Leveranciersrisico (cloud/AI).",
+    fact: "Bij Woo‑verzoeken bescherm je persoonsgegevens: pseudonimiseer, verwijder niet‑noodzakelijke velden en gebruik alleen verwerkers met DPA en logging (BIO).",
+    choices: [
+      { text: "Interne AI met DPA, logging en bewaartermijn. Eerst PII verwijderen.", ok: true,  feedback: "Goed. Dataminimalisatie en logging toepassen; verwerkersovereenkomst vereist." },
+      { text: "Alles in een gratis webtool zetten.",                                   ok: false, feedback: "Risico op datalek en schending van AVG/BIO. Geen DPA, geen logging." }
+    ]
+  },
+  {
+    type: "choice",
+    sender: "CISO‑office",
+    msg: "Prompt‑injection gedetecteerd in een aanbestedings‑pdf die door AI wordt verwerkt.",
+    terminal: "> SECURITY: Inhoud bevat instructies die modelgedrag manipuleren. > BIO: Monitoring & logging. > NIS2: Supply‑chain & secure development.",
+    fact: "Prompt‑injection kan tot data‑exfiltratie leiden. Isoleer verwerking, filter content en pas policies toe.",
+    choices: [
+      { text: "Isoleren + content filtering + policy‑update + logging.", ok: true,  feedback: "Correct. Aanvalsoppervlak beperken, loggen en maatregelen bijwerken." },
+      { text: "Negeren, zal wel meevallen.",                              ok: false, feedback: "Onjuist. Verhoogt exfiltratiekans en compliance‑risico." }
+    ]
+  },
+  {
+    type: "choice",
+    sender: "Griffie (Raadsvergadering)",
+    msg: "We willen audio door AI laten transcriberen en samenvatten. Leverancier heeft geen DPA.",
+    terminal: "> AVG art. 28: Verwerkersovereenkomst verplicht. > DPIA nodig? > Doorgifte buiten EU?",
+    fact: "Zonder DPA mag een verwerker geen persoonsgegevens verwerken. Beoordeel risico’s (DPIA), leg bewaartermijnen vast en regel doorgifte (SCC) indien nodig.",
+    choices: [
+      { text: "STOP: Eerst DPA sluiten, bewaartermijn/locatie vastleggen, DPIA uitvoeren.", ok: true,  feedback: "Juist. Eerst DPA & DPIA, daarna gecontroleerde uitrol." },
+      { text: "Doorgaan; leverancier heeft ISO 27001.",                                     ok: false, feedback: "Onvoldoende. Certificering vervangt DPA/DPIA niet." }
+    ]
+  },
+  {
+    type: "choice",
+    sender: "SOC / CERT",
+    msg: "Browserextensie lekt mogelijk data in het gemeentelijke netwerk. NIS2‑meldplicht?",
+    terminal: "> INCIDENT: Vermoedelijk datalek. > NIS2: Tijdige melding (24u) bij significantie. > BIO: Incidentbeheer & forensische logging.",
+    fact: "Bij een waarschijnlijk significant incident: IRP activeren, schade beperken, tijdig melden (NIS2) en forensisch documenteren. Verwijder ongeautoriseerde extensies en blokkeer egress.",
+    choices: [
+      { text: "IRP activeren, extensie verwijderen, egress blokkeren, forensisch vastleggen, melden volgens NIS2.", ok: true,  feedback: "Correct. Meldplicht en containment staan voorop." },
+      { text: "Eerst afwachten om reputatieschade te voorkomen.",                                                         ok: false, feedback: "Risicovol. Vertraging vergroot schade en non‑compliance." }
+    ]
+  },
+
+  /* ✅ Data Lab tarzı 3 yeni görev (Corporate moda da eklendi) */
+  {
+    type: "mask",
+    sender: "Data Lab (Gemeente)",
+    msg: "BRP‑extract: PII maskeren vóór AI‑verwerking.",
+    terminal: "> DATA‑INSPECTIE: Klik PII om te maskeren. Controle via VERZENDEN.",
+    fact_ok: "Correct. BRP‑gegevens veilig behandeld (AVG/UAVG).",
+    fact_fail: "Onvoldoende gemaskeerd. BSN/identifiers mag niet gedeeld worden.",
+    body: "BRP‑uittreksel: Naam {{Pieter van Dijk}}, adres {{Havenstraat 12, Utrecht}}, BSN {{456.789.123}}. Doel: adresvalidatie. Verwerk uitsluitend op {{on‑prem oplossing}}."
+  },
+  {
+    type: "mask",
+    sender: "Data Lab (Woo)",
+    msg: "Woo e‑mails: persoonsgegevens pseudonimiseren.",
+    terminal: "> DATA‑INSPECTIE: PII maskeren; fact‑nrs/context laten staan.",
+    fact_ok: "Netjes! Woo‑dossier kan veilig verder verwerkt worden (BIO/AVG).",
+    fact_fail: "Let op: persoonsgegevens nog zichtbaar; eerst maskeren.",
+    body: "E‑mailnotulen: {{Anja Bos}} besprak dossier {{W2025‑0142}} met telefoon {{06‑99887766}} en mail {{a.bos@gemeente.nl}}. Publicatie vereist anonimisering."
+  },
+  {
+    type: "mask",
+    sender: "Data Lab (IR)",
+    msg: "Incidentlog: klantdata beschermen.",
+    terminal: "> DATA‑INSPECTIE: PII volledig maskeren; IR‑rapportage zonder PII.",
+    fact_ok: "Goed! IR‑log zonder PII is gedeeld, privacyrisico beperkt.",
+    fact_fail: "Nog PII aanwezig. Deel IR‑log alleen na volledige maskering.",
+    body: "Incidentlog: Klant {{Fatima Kaya}} meldde loginprobleem met referentie {{IR‑2026‑1005}}. Telefoon {{06‑11223344}}, e‑mail {{f.kaya@voorbeeld.nl}}."
+  }
+];
+
+/* ============ Oyun Durumu ============ */
+let step = 0, hp = 100, score = 0;
+const decisions = [];
+let corporateMode = false;
+
+/* ============ Yardımcılar ============ */
+function getActiveMissions(){ return corporateMode ? missionsCorporate : missionsDefault; }
+
+function playSnd(id){ Sound.play(id); }
+
+function typeTerminal(text, i = 0, doneCb = null) {
+  const el = document.getElementById('terminal-content');
+  if (i === 0) el.textContent = '';
+  if (i < text.length) {
+    el.textContent += text.charAt(i);
+    playSnd('snd-type');
+    setTimeout(() => typeTerminal(text, i + 1, doneCb), 24);
+  } else if (doneCb) {
+    doneCb();
+  }
+}
+
+function appendChat(msg) {
+  const cb = document.getElementById('chat-box');
+  const div = document.createElement('div');
+  div.className = 'chat-msg';
+  const header = document.createElement('span');
+  header.style.color = 'var(--neon-blue)';
+  header.style.fontSize = '10px';
+  header.textContent = '[BINNENKOMEND]';
+  const br = document.createElement('br');
+  const body = document.createElement('span');
+  body.textContent = msg;
+  div.appendChild(header);
+  div.appendChild(br);
+  div.appendChild(body);
+  cb.appendChild(div);
+  cb.scrollTop = cb.scrollHeight;
+}
+
+function riskLevelFromHP(v){
+  if (v >= 80) return 'LAAG';
+  if (v >= 50) return 'MIDDEL';
+  return 'HOOG';
+}
+function refreshRiskUI(){
+  const risk = riskLevelFromHP(hp);
+  const el = document.getElementById('risk-val');
+  el.textContent = risk;
+  if (risk === 'LAAG') el.style.color = '#00ff41';
+  else if (risk === 'MIDDEL') el.style.color = '#f1c40f';
+  else el.style.color = '#ff3131';
+}
+
+function pushBadge(){
+  const lb = document.getElementById('live-badges');
+  lb.innerHTML = '';
+  const badges = [];
+  if (score >= 2) badges.push({cls:'green', text:'Privacybeschermer'});
+  if (score >= 3) badges.push({cls:'blue', text:'Shadow‑AI‑jager'});
+  const active = getActiveMissions();
+  if (decisions.length === active.length && decisions.every(d => d.ok)) {
+    if (corporateMode) badges.push({cls:'purple', text:'Compliance‑kampioen (BIO/NIS2/AVG)'});
+    else badges.push({cls:'gold', text:'Beleidsbewaker'});
+  }
+  badges.forEach(b=>{
+    const span = document.createElement('span');
+    span.className = `badge ${b.cls}`;
+    span.innerHTML = `<span class="dot"></span>${b.text}`;
+    lb.appendChild(span);
+  });
+}
+
+/* ============ PII (mask) görev işlevleri ============ */
+function renderMaskMission(m){
+  const area = document.getElementById('choices-area');
+  area.innerHTML = '';
+
+  // Masklanacak metin
+  const wrap = document.createElement('div');
+  wrap.className = 'mask-wrap';
+  wrap.id = 'mask-editor';
+  const parts = m.body.split(/(\{\{.*?\}\})/g);
+  parts.forEach(p=>{
+    if(p.startsWith('{{') && p.endsWith('}}')){
+      const val = p.slice(2,-2);
+      const span = document.createElement('span');
+      span.className = 'pii';
+      span.tabIndex = 0;
+      span.setAttribute('role','button');
+      span.setAttribute('aria-pressed','false');
+      span.textContent = val;
+      span.addEventListener('click', ()=>toggleMask(span));
+      span.addEventListener('keydown', (e)=>{
+        if(e.key==='Enter' || e.key===' '){ e.preventDefault(); toggleMask(span); }
+      });
+      wrap.appendChild(span);
+      wrap.appendChild(document.createTextNode(' '));
+    }else{
+      wrap.appendChild(document.createTextNode(p));
+    }
+  });
+  area.appendChild(wrap);
+
+  // Kontroller
+  const ctrl = document.createElement('div');
+  ctrl.className = 'mask-controls';
+  const send = document.createElement('button');
+  send.className = 'choice-btn';
+  send.textContent = 'VERZENDEN NAAR CLOUD AI';
+  send.onclick = ()=> evaluateMaskMission(m);
+  const reset = document.createElement('button');
+  reset.className = 'choice-btn';
+  reset.style.borderColor = 'var(--neon-blue)';
+  reset.style.color = 'var(--neon-blue)';
+  reset.textContent = 'NIVEAU OPNIEUW';
+  reset.onclick = ()=> renderMaskMission(m);
+
+  const note = document.createElement('div');
+  note.className = 'note';
+  note.textContent = 'Tip: Masker naam, adres, BSN, wachtwoord, e‑mail, IP…';
+
+  ctrl.appendChild(send);
+  ctrl.appendChild(reset);
+  area.appendChild(ctrl);
+  area.appendChild(note);
+}
+
+function toggleMask(el){
+  el.classList.toggle('masked');
+  const pressed = el.getAttribute('aria-pressed') === 'true';
+  el.setAttribute('aria-pressed', String(!pressed));
+  playSnd('snd-type');
+}
+
+function evaluateMaskMission(m){
+  const editor = document.getElementById('mask-editor');
+  const unmasked = Array.from(editor.querySelectorAll('.pii')).filter(x=> !x.classList.contains('masked'));
+
+  if(unmasked.length > 0){
+    // Fail
+    hp -= 34; if(hp<0) hp=0;
+    document.getElementById('hp-val').textContent = hp + '%';
+    refreshRiskUI();
+    playSnd('snd-alarm');
+
+    // Feedback + fact
+    const list = unmasked.map(x=> x.textContent).join(', ');
+    document.getElementById('fact-text').textContent =
+      (m.fact_fail || 'PII niet volledig gemaskeerd.') + '\n\nNiet gemaskeerd: ' + list;
+    showFact();
+    decisions.push({missionIndex: step, choiceText: 'Maskeren: ONVOLDOENDE', ok: false, feedback: 'PII onvolledig gemaskeerd'});
+    document.getElementById('log-line').textContent = 'Risico op beveiligingsincident gedetecteerd.';
+  }else{
+    // Success
+    score += 1;
+    document.getElementById('score-val').textContent = String(score);
+    playSnd('snd-success');
+
+    document.getElementById('fact-text').textContent = m.fact_ok || 'Alle PII is gemaskeerd.';
+    showFact();
+    decisions.push({missionIndex: step, choiceText: 'Maskeren: VOLLEDIG', ok: true, feedback: 'PII correct gemaskeerd'});
+    document.getElementById('log-line').textContent = 'Beslissing geaccepteerd.';
+  }
+  pushBadge();
+}
+
+/* ============ Oyun Akışı ============ */
+function renderMission() {
+  const missions = getActiveMissions();
+  if (step >= missions.length) {
+    showEndScreen();
+    return;
+  }
+  const m = missions[step];
+  appendChat(m.msg);
+  typeTerminal(m.terminal || '> Bezig met verwerken...');
+
+  const area = document.getElementById('choices-area');
+  area.innerHTML = '';
+
+  if(m.type === 'mask'){
+    renderMaskMission(m);
+  }else{
+    // Seçimli görev
+    m.choices.forEach(c => {
+      const b = document.createElement('button');
+      b.className = 'choice-btn';
+      b.textContent = c.text;
+      b.onclick = () => handleChoice(c);
+      area.appendChild(b);
+    });
+  }
+
+  const missionsCount = getActiveMissions().length;
+  document.getElementById('log-line').textContent =
+    `Missie ${step + 1}/${missionsCount} (${corporateMode ? 'Corporate' : 'Standaard'}) wacht op een beslissing...`;
+}
+
+function handleChoice(c) {
+  // Sadece seçim butonlarını kilitle
+  Array.from(document.querySelectorAll('#choices-area .choice-btn')).forEach(btn => btn.disabled = true);
+
+  if (!c.ok) {
+    hp -= 34; if (hp < 0) hp = 0;
+    playSnd('snd-alarm');
+    document.getElementById('main-display').classList.add('glitch-mode');
+    setTimeout(() => document.getElementById('main-display').classList.remove('glitch-mode'), 600);
+  } else {
+    score += 1;
+    playSnd('snd-success');
+  }
+
+  decisions.push({
+    missionIndex: step,
+    choiceText: c.text,
+    ok: !!c.ok,
+    feedback: c.feedback
+  });
+
+  document.getElementById('hp-val').textContent = hp + "%";
+  document.getElementById('score-val').textContent = String(score);
+  refreshRiskUI();
+  pushBadge();
+
+  const fbText = (c.ok ? "[OK] " : "[ALERT] ") + c.feedback + "\n\n> Bekijk de casestudy.";
+  typeTerminal(fbText);
+
+  document.getElementById('fact-text').textContent = getActiveMissions()[step].fact || '';
+  showFact();
+}
+
+function showFact(){
+  document.getElementById('fact-card').style.display = 'block';
+}
+
+function closeFact() {
+  document.getElementById('fact-card').style.display = 'none';
+  step++;
+  renderMission();
+}
+
+function showEndScreen(){
+  const missions = getActiveMissions();
+  document.getElementById('end-hp').textContent = hp + "%";
+  document.getElementById('end-score').textContent = String(score);
+  const risk = riskLevelFromHP(hp);
+  document.getElementById('end-risk').textContent = risk;
+
+  document.getElementById('earned-badges').innerHTML = document.getElementById('live-badges').innerHTML;
+
+  const list = document.getElementById('decisions-list');
+  list.innerHTML = '';
+  decisions.forEach(d=>{
+    const m = missions[d.missionIndex] || {};
+    const box = document.createElement('div');
+    box.className = 'summary';
+    const state = d.ok ? '<span class="ok">✔ Correct</span>' : '<span class="fail">✖ Fout</span>';
+    box.innerHTML = `
+      <div><strong>Missie ${d.missionIndex + 1}:</strong> ${m.sender || ''}</div>
+      <div style="margin:6px 0; color:#bbb;">${m.msg || ''}</div>
+      <div>Jouw keuze: <em>${d.choiceText}</em> — ${state}</div>
+      <div style="margin-top:6px;">Feedback: ${d.feedback}</div>
+    `;
+    list.appendChild(box);
+  });
+
+  typeTerminal("> OPERATIE VOLTOOID. RESULTATEN WORDEN GETOOND...");
+  const modal = document.getElementById('end-modal');
+  modal.style.display = 'block';
+  document.getElementById('log-line').textContent = "Alle missies voltooid.";
+}
+
+function replay(){
+  step = 0; hp = 100; score = 0; decisions.length = 0;
+  document.getElementById('hp-val').textContent = "100%";
+  document.getElementById('score-val').textContent = "0";
+  document.getElementById('risk-val').textContent = "LAAG";
+  document.getElementById('live-badges').innerHTML = '';
+  document.getElementById('chat-box').innerHTML = '<div style="font-size:11px; color:#888; margin-bottom:10px;">COMMUNICATIELOGBOEK</div>';
+  document.getElementById('terminal-content').textContent = '';
+  document.getElementById('choices-area').innerHTML = '';
+  document.getElementById('end-modal').style.display = 'none';
+  renderMission();
+}
+
+/* ============ Olay Bağlama ============ */
+function start() {
+  document.getElementById('btn-start')?.remove();
+  renderMission();
+}
+document.getElementById('btn-start').addEventListener('click', start);
+document.getElementById('btn-close-fact').addEventListener('click', closeFact);
+document.getElementById('btn-replay').addEventListener('click', replay);
+document.getElementById('btn-close-end').addEventListener('click', ()=> document.getElementById('end-modal').style.display='none');
+
+document.getElementById('toggle-corp').addEventListener('change', (e)=>{
+  corporateMode = e.target.checked;
+  document.getElementById('status').textContent = corporateMode ? 'STATUS: CORPORATE' : 'STATUS: ACTIEF';
+  replay();
+});
+
+// iOS 100vh düzeltmesi
+function fixViewportHeight() {
+  document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`);
+}
+window.addEventListener('resize', fixViewportHeight);
+fixViewportHeight();
+</script>
+</body>
+</html>
